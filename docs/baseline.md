@@ -79,3 +79,14 @@ Tres chamadas sequenciais por API para `GET /api/reunioes`, sem concorrencia:
 - Amostras do servidor, legado: 2.041, 1.193 e 1.448 ms. TypeScript: 8, 18 e 14 ms.
 
 A comparacao e exploratoria: foi feita localmente, com apenas tres amostras e sem controle de cache ou carga do host. A seed exata da base continua desconhecida. Os tempos nao devem ser tratados como benchmark de producao; a contagem SQL e confirmada pela medicao da requisicao e pelo teste que verifica uma unica chamada ao banco.
+
+## Comparacao do resumo de reuniao
+
+Em 2026-12-17, `GET /api/reunioes/2/resumo` foi comparado entre a API legada e a TypeScript na mesma base local. O conteudo completo foi igual apos desconsiderar apenas `tempo_ms` e `consultas_sql`. A reuniao usada continha participantes, pilares, indicadores, plano de acao, PIAP, escalonamento e comentarios.
+
+Tres chamadas sequenciais por API, sem concorrencia:
+
+- Legado: mediana de 766 ms e 31 consultas SQL por requisicao. Amostras: 757, 1.040 e 766 ms.
+- TypeScript: mediana de 42 ms e 1 consulta SQL por requisicao. Amostras: 42, 64 e 42 ms.
+
+Esta comparacao tem as mesmas limitacoes da secao anterior: ambiente local, tres amostras e sem controle de cache ou carga do host. Os tempos sao exploratorios; a equivalencia do contrato e a reducao de round-trips sao os resultados principais.
