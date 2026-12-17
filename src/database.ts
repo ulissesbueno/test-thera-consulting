@@ -18,9 +18,14 @@ export function createDatabase(config: AppConfig["database"]): Database {
     database: config.name,
     user: config.user,
     password: config.password,
-    max: 10,
-    connectionTimeoutMillis: 3000,
-    idleTimeoutMillis: 30000,
+    max: config.poolMax,
+    connectionTimeoutMillis: config.connectTimeoutMs,
+    idleTimeoutMillis: config.idleTimeoutMs,
+    statement_timeout: config.statementTimeoutMs,
+  });
+
+  pool.on("error", (error) => {
+    console.error("Idle database connection failed", error);
   });
 
   return {

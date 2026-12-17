@@ -1,5 +1,21 @@
 # Baseline da API legada
 
+## Planos e endurecimento da API TypeScript
+
+Em 2026-12-17, PostgreSQL 16.16 e Node 22.18.0, na base sintética local já carregada (seed desconhecida), executou-se `npm run benchmark:sql`. O roteiro copia as tabelas sob uma única snapshot `REPEATABLE READ`, preserva apenas índices de chave/unique nas cópias temporárias e compara as consultas SQL reais antes e depois de aplicar duas vezes `sql/performance-indexes.sql`. Antes de cada conjunto são atualizadas as estatísticas; cada caso tem uma execução de aquecimento e cinco `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`, reportando a mediana. As linhas completas são comparadas com igualdade estrita, inclusive ordenação e JSON, em todos os casos. Nenhuma tabela permanente foi alterada.
+
+Medianas de execução SQL, antes → depois:
+
+- Dashboard planta 1, 10 snapshots: 260,329 → 20,564 ms; com 30 snapshots: 1.040,914 → 36,609 ms.
+- Reuniões: 21,248 → 2,321 ms; filtradas por planta, nível e turno: 34,277 → 9,405 ms.
+- Resumo da reunião 2: 60,795 → 4,691 ms.
+- PIAPs: 16,125 → 4,102 ms; filtrados por status e top3: 24,868 → 12,878 ms.
+- Escalonamentos: 0,838 → 1,525 ms; filtrados por níveis: 0,743 → 1,575 ms. Não houve ganho nesse caso; o plano continuou usando as chaves primárias.
+
+Os planos mostram buscas indexadas por planta/período/ID em snapshots e medições e por planta/indicador/período/ID em metas. Os índices por reunião aceleram a busca de medições, planos e PIAPs; os de PIAP e entidade aceleram escalonamentos e comentários. Por exemplo, no resumo anterior havia varreduras completas de 64 mil medições, 18 mil planos e 25 mil comentários; o plano posterior usa índices nesses relacionamentos. Na amostra mediana do dashboard padrão, os blocos locais acessados passaram de 8.865 hits e 473 reads para 272 hits e zero reads. Os oito índices temporários ocuparam aproximadamente 9 MiB juntos nesta massa. Nenhum índice foi acrescentado apenas para filtros sem evidência suficiente, como turno ou níveis de escalonamento.
+
+Esses valores são exploratórios, não p95 nem medições de carga concorrente. As cópias usam buffers temporários e o cache, a carga do host e a ordem antes/depois influenciam o resultado; `read` é leitura de bloco pelo PostgreSQL, não necessariamente I/O físico. O custo adicional de escrita e de manutenção dos índices não foi medido. Para produção, repetir com dados, concorrência, plano de aplicação e limites do ambiente real.
+
 ## Objetivo
 
 Registrar contratos, validacoes e custo observado dos endpoints antes da nova implementacao em TypeScript. Esta baseline e uma referencia local, nao uma meta de producao.

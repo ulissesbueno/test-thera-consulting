@@ -79,4 +79,8 @@ foreach ($spec in $specs) {
   Invoke-DockerInput (Join-Path $Root "sql/dados/$table.csv") ($psql + @('-c',"COPY $table($columns) FROM STDIN WITH (FORMAT csv, HEADER true, NULL '');")) "Carga de $table"
 }
 
+Invoke-DockerInput (Join-Path $Root 'sql/performance-indexes.sql') $psql 'Índices'
+docker @psql -c 'ANALYZE planta, pessoa, pilar, indicador, reuniao, reuniao_usuario, reuniao_pilar, indicador_valor, meta_indicador, dashboard_snapshot, plano_acao, piap, escalonamento, comentario;'
+Assert-ExitCode 'Atualização de estatísticas'
+
 Write-Host "Carga concluída na porta $Port"

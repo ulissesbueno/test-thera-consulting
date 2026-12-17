@@ -78,6 +78,23 @@ O dashboard `GET /api/dashboard/:plantaId` retorna snapshots recentes e mediçõ
 
 Para executar também os testes de integração PostgreSQL, informe uma base de testes descartável em `TEST_DATABASE_URL` ao executar `npm test`. Os testes usam tabelas temporárias em transações e não alteram as tabelas permanentes. A comparação exploratória de desempenho está em `docs/baseline.md`.
 
+### Desempenho e limites operacionais
+
+Os scripts de carga aplicam `sql/performance-indexes.sql` após carregar os dados e atualizam as estatísticas. Para uma base existente, aplique os índices explicitamente, sem executar os scripts de carga (que apagam e recriam os dados):
+
+```bash
+docker compose exec -T pgr-postgres psql -v ON_ERROR_STOP=1 -U pgr_dev -d pgr_teste < sql/performance-indexes.sql
+docker compose exec -T pgr-postgres psql -v ON_ERROR_STOP=1 -U pgr_dev -d pgr_teste -c 'ANALYZE dashboard_snapshot, indicador_valor, meta_indicador, plano_acao, piap, escalonamento, comentario;'
+```
+
+O arquivo pode ser executado novamente (`IF NOT EXISTS`), mas não valida a definição de um índice preexistente com o mesmo nome. A criação é não concorrente e pode bloquear escritas: em produção, planeje uma janela ou uma migração com `CREATE INDEX CONCURRENTLY` fora de transação, e verifique índices inválidos após falhas. Os índices aumentam o armazenamento e o custo de escrita.
+
+O pool é por processo: `PGR_DB_POOL_MAX` (padrão 10, máximo 100), `PGR_DB_CONNECT_TIMEOUT_MS` (3000 ms, tanto para conexão como espera por uma vaga) e `PGR_DB_IDLE_TIMEOUT_MS` (30000 ms). `PGR_DB_STATEMENT_TIMEOUT_MS` limita cada comando no PostgreSQL (padrão 15000 ms, `0` desabilita); cancelamentos são registrados e seguem o envelope de erro 500 existente, enquanto `/health` retorna 503 quando a verificação falha. Os demais limites aceitam valores positivos de até 600000 ms. Dimensione o pool considerando todas as réplicas e o limite de conexões do PostgreSQL. O timeout de comando não limita o tempo total da requisição ou a transmissão da resposta.
+
+Não foi adicionada paginação: reuniões e PIAPs continuam retornando os primeiros 12 itens, escalonamentos os primeiros 15, e `total` continua sendo o tamanho da lista, não uma contagem global. O dashboard continua limitado a 30 snapshots e oito medições por snapshot. Coleções aninhadas do resumo e escalonamentos por PIAP não têm limite geral; limitar ou paginar esses dados exigiria uma alteração explícita de contrato.
+
+`npm run benchmark:sql` compara os planos e resultados antes/depois em cópias temporárias consistentes das tabelas da base configurada; exige permissão para ler as tabelas e criar tabelas temporárias, e consome recursos locais. Não altera índices ou dados permanentes. Veja método, resultados e limitações em `docs/baseline.md`.
+
 ---
 
 ## 3. Contratos da API de Referência
