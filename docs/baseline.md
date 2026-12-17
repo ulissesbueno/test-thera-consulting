@@ -90,3 +90,14 @@ Tres chamadas sequenciais por API, sem concorrencia:
 - TypeScript: mediana de 42 ms e 1 consulta SQL por requisicao. Amostras: 42, 64 e 42 ms.
 
 Esta comparacao tem as mesmas limitacoes da secao anterior: ambiente local, tres amostras e sem controle de cache ou carga do host. Os tempos sao exploratorios; a equivalencia do contrato e a reducao de round-trips sao os resultados principais.
+
+## Comparacao do dashboard
+
+Em 2026-12-17, as duas APIs foram comparadas com a mesma base local ja carregada, sem recarga ou seed confirmada. Foram feitas tres chamadas sequenciais por API, alternando legado e TypeScript, sem concorrencia. Para `GET /api/dashboard/1`, o conteudo completo foi igual apos excluir `tempo_ms` e `consultas_sql`; a mesma verificacao foi feita para `?dias=1`.
+
+- Legado, rota padrao: servidor 2.455, 2.987 e 2.917 ms (mediana 2.917 ms); cliente 2.461,7, 2.994,1 e 2.922,9 ms (mediana 2.922,9 ms); 96 consultas SQL.
+- TypeScript, rota padrao: servidor 170, 228 e 197 ms (mediana 197 ms); cliente 176,1, 235 e 202,8 ms (mediana 202,8 ms); 1 consulta SQL.
+- Baseline anterior da rota padrao: mediana 2.585 ms no servidor e 96 consultas; foi coletada em outro momento, portanto nao controla mudancas de carga ou cache.
+- Com `?dias=1`, o legado mediu 388, 331 e 536 ms no servidor e 13 consultas; a nova API mediu 297, 55 e 64 ms e uma consulta. A primeira amostra de cliente do legado (8.063,3 ms) inclui atraso de conexao/aquecimento e nao representa somente o processamento do servidor.
+
+O legado nao ordena explicitamente as medicoes e metas ao aplicar `LIMIT`. A nova consulta usa o menor ID para desempatar; a equivalencia observada nao garante a mesma selecao em bases cujo plano ou ordem fisica seja diferente. A comparacao tem carater exploratorio, com apenas tres amostras, sem controle de cache ou carga do host; nao mede concorrencia, p95 ou throughput.
