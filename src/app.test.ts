@@ -12,6 +12,7 @@ test("health returns 200 when PostgreSQL responds", async (context) => {
   const app = createApp({
     database: createTestDatabase(async (sql) => {
       queriedSql = sql;
+      return { rows: [], rowCount: 0 };
     }),
     logger: false,
   });
@@ -48,7 +49,7 @@ test("health returns a sanitized 503 when PostgreSQL is unavailable", async (con
 
 test("unknown routes use the common error envelope", async (context) => {
   const app = createApp({
-    database: createTestDatabase(async () => undefined),
+    database: createTestDatabase(async () => ({ rows: [], rowCount: 0 })),
     logger: false,
   });
   context.after(() => app.close());

@@ -1,5 +1,8 @@
 import Fastify from "fastify";
+import { ListMeetings } from "./application/use-cases/list-meetings.js";
 import type { Database } from "./database.js";
+import { PostgresMeetingRepository } from "./infrastructure/postgres/postgres-meeting-repository.js";
+import { registerMeetingRoutes } from "./presentation/http/meeting-routes.js";
 
 type AppOptions = {
   database: Database;
@@ -11,6 +14,10 @@ export function createApp({ database, logger = true }: AppOptions) {
 
   app.addHook("onClose", async () => {
     await database.close();
+  });
+
+  app.register(registerMeetingRoutes, {
+    listMeetings: new ListMeetings(new PostgresMeetingRepository(database)),
   });
 
   app.get("/health", async (request, reply) => {
