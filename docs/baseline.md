@@ -67,3 +67,15 @@ Latencias em milissegundos. Os numeros entre parenteses sao `serverMs / clientMs
 O dashboard e a listagem de reunioes sao os maiores custos observados nesta coleta, tanto em consultas SQL quanto em latencia. A contagem de consultas e um sinal para investigar, nao prova por si so que cada consulta seja desnecessaria.
 
 Esta coleta representa uma unica maquina, base local e tres requisicoes sequenciais por rota. Nao mede p95, throughput ou comportamento sob concorrencia. Latencias podem variar com carga do host, cache, estado do banco e aquecimento da aplicacao. Para comparacoes, recarregar a mesma massa com a mesma seed e repetir o mesmo roteiro; a carga existente limpa e recria os dados do banco.
+
+## Comparacao da nova listagem
+
+Em 2026-12-17, a nova rota TypeScript foi comparada com a API legada usando a mesma base que estava carregada. Os itens retornados foram iguais nos caminhos sem filtro, com `plantaId=1`, `nivel=n1`, `turno=manha`, com os tres filtros combinados e com `turno=XYZ` (comportamento legado: ignorar turno desconhecido). Todos responderam HTTP 200 e retornaram 12 itens.
+
+Tres chamadas sequenciais por API para `GET /api/reunioes`, sem concorrencia:
+
+- Legado: mediana de 1.448 ms no servidor e 1.452 ms no cliente; 61 consultas SQL por requisicao.
+- TypeScript: mediana de 14 ms no servidor e 18 ms no cliente; 1 consulta SQL por requisicao.
+- Amostras do servidor, legado: 2.041, 1.193 e 1.448 ms. TypeScript: 8, 18 e 14 ms.
+
+A comparacao e exploratoria: foi feita localmente, com apenas tres amostras e sem controle de cache ou carga do host. A seed exata da base continua desconhecida. Os tempos nao devem ser tratados como benchmark de producao; a contagem SQL e confirmada pela medicao da requisicao e pelo teste que verifica uma unica chamada ao banco.

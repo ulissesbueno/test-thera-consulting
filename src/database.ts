@@ -2,9 +2,14 @@ import { Pool } from "pg";
 import type { AppConfig } from "./config.js";
 
 export interface Database {
-  query(sql: string): Promise<void>;
+  query(sql: string, parameters?: readonly unknown[]): Promise<QueryResult>;
   close(): Promise<void>;
 }
+
+export type QueryResult = {
+  rows: Record<string, unknown>[];
+  rowCount: number | null;
+};
 
 export function createDatabase(config: AppConfig["database"]): Database {
   const pool = new Pool({
@@ -19,8 +24,9 @@ export function createDatabase(config: AppConfig["database"]): Database {
   });
 
   return {
-    async query(sql) {
-      await pool.query(sql);
+    async query(sql, parameters = []) {
+      const result = await pool.query(sql, [...parameters]);
+      return { rows: result.rows, rowCount: result.rowCount };
     },
     close: () => pool.end(),
   };
