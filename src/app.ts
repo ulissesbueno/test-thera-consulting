@@ -1,0 +1,80 @@
+import Fastify from "fastify";
+import type { Database } from "./database.js";
+
+type AppOptions = {
+  database: Database;
+  logger?: boolean;
+};
+
+export function createApp({ database, logger = true }: AppOptions) {
+  const app = Fastify({ logger });
+
+  app.addHook("onClose", async () => {
+    await database.close();
+  });
+
+  app.get("/health", async (request, reply) => {
+    try {
+      await database.query("SELECT 1");
+      return reply.code(200).send({
+        status: "ok",
+        service: "pgr-cr-digital-api",
+        database: "ok",
+      });
+    } catch (error) {
+      request.log.error({ err: error }, "Database health check failed");
+      return reply.code(503).send({
+        error: {
+          code: "DEPENDENCY_UNAVAILABLE",
+          message: "Database unavailable",
+          requestId: request.id,
+        },
+      });
+    }
+  });
+
+  app.setNotFoundHandler((request, reply) =>
+    reply.code(404).send({
+      error: {
+        code: "NOT_FOUND",
+        message: "Route not found",
+        requestId: request.id,
+      },
+    }),
+  );
+
+  app.setErrorHandler((error, request, reply) => {
+    const candidateStatusCode =
+      error instanceof Error && "statusCode" in error ? error.statusCode : undefined;
+    const statusCode =
+      typeof candidateStatusCode === "number" &&
+      candidateStatusCode >= 400 &&
+      candidateStatusCode < 500
+        ? candidateStatusCode
+        : 500;
+    const code =
+      statusCode === 400
+        ? "BAD_REQUEST"
+        : statusCode === 404
+          ? "NOT_FOUND"
+          : statusCode < 500
+            ? "REQUEST_ERROR"
+            : "INTERNAL_SERVER_ERROR";
+    const message =
+      statusCode < 500 && error instanceof Error ? error.message : "Internal server error";
+
+    if (statusCode >= 500) {
+      request.log.error({ err: error }, "Unhandled request error");
+    }
+
+    return reply.code(statusCode).send({
+      error: {
+        code,
+        message,
+        requestId: request.id,
+      },
+    });
+  });
+
+  return app;
+}

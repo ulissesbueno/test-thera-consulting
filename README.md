@@ -58,6 +58,20 @@ dotnet build .\legado\Legado.csproj
 dotnet run --project .\legado
 ```
 
+### Nova API TypeScript
+
+A nova API roda na porta `3400`, para poder coexistir com a API legada na porta `3300`. Os valores do `.env.example` correspondem ao PostgreSQL definido no `docker-compose.yml`; para o healthcheck, basta que o serviço esteja ativo.
+
+```bash
+cp .env.example .env
+npm install
+npm run build
+npm test
+npm run dev
+```
+
+No Windows PowerShell, use `Copy-Item .env.example .env` no lugar de `cp`. Para executar a versao compilada, rode `npm start` depois do build. Verifique a conexao com o banco em `http://localhost:3400/health`.
+
 ---
 
 ## 3. Contratos da API de Referência
