@@ -1,8 +1,11 @@
 import Fastify from "fastify";
+import { GetMeetingSummary } from "./application/use-cases/get-meeting-summary.js";
 import { ListMeetings } from "./application/use-cases/list-meetings.js";
 import type { Database } from "./database.js";
 import { PostgresMeetingRepository } from "./infrastructure/postgres/postgres-meeting-repository.js";
+import { PostgresMeetingSummaryRepository } from "./infrastructure/postgres/postgres-meeting-summary-repository.js";
 import { registerMeetingRoutes } from "./presentation/http/meeting-routes.js";
+import { registerMeetingSummaryRoutes } from "./presentation/http/meeting-summary-routes.js";
 
 type AppOptions = {
   database: Database;
@@ -18,6 +21,9 @@ export function createApp({ database, logger = true }: AppOptions) {
 
   app.register(registerMeetingRoutes, {
     listMeetings: new ListMeetings(new PostgresMeetingRepository(database)),
+  });
+  app.register(registerMeetingSummaryRoutes, {
+    getMeetingSummary: new GetMeetingSummary(new PostgresMeetingSummaryRepository(database)),
   });
 
   app.get("/health", async (request, reply) => {
