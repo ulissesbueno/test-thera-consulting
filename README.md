@@ -72,6 +72,10 @@ npm run dev
 
 No Windows PowerShell, use `Copy-Item .env.example .env` no lugar de `cp`. Para executar a versao compilada, rode `npm start` depois do build. Verifique a conexao com o banco em `http://localhost:3400/health`.
 
+As rotas `GET /api/piaps` e `GET /api/escalonamentos` preservam os contratos da referência e executam uma consulta SQL por requisição. PIAPs aceitam `status` e `top3` (true/1/sim ou false/0/nao); escalonamentos aceitam `nivelOrigem` e `nivelDestino` (N1 a N5). Os resultados são ordenados por ID e limitados a 12 e 15 itens, respectivamente. Comentários de PIAP são limitados aos cinco mais recentes; vínculos anteriores são resolvidos pelo ID, mesmo quando não aparecem na página filtrada.
+
+Para executar também o teste de integração PostgreSQL, informe uma base de testes descartável em `TEST_DATABASE_URL` ao executar `npm test`. O teste usa tabelas temporárias em uma transação e não altera as tabelas permanentes.
+
 ---
 
 ## 3. Contratos da API de Referência
