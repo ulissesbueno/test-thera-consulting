@@ -18,65 +18,106 @@ O sistema simula rituais de governança operacional de plantas industriais, cobr
 - `scripts/carga.ps1`: Script equivalente para Windows PowerShell com as mesmas etapas automatizadas de carga.
 - `legado/`: Implementação de referência funcional existente, executando na porta `3300`, útil para inspecionar os contratos de dados e o comportamento esperado.
 - `docs/use-cases.md`: Especificação aprofundada dos casos de uso, regras de negócio e jornadas operacionais do CR Digital.
+- `DECISOES.md`: Arquitetura, otimizações, trade-offs e resultados da nova API.
+- `docs/baseline.md`: Método e medições exploratórias da referência e da nova solução.
 
 ---
 
 ## 2. Como Executar o Ambiente
 
 ### Pré-requisitos
-- Docker e Docker Compose instalados e em execução.
-- Node.js (versão 20 ou superior).
-- .NET 8 SDK para compilar e executar a aplicação de referência existente em `legado/`.
+- Docker com Docker Compose e daemon em execução.
+- Node.js 20 ou superior e npm.
+- `curl` para as verificações HTTP. .NET 8 SDK é necessário **somente** para executar a referência em `legado/`.
 
-### Inicialização e Carga (Linux / macOS / WSL)
+Execute os comandos na raiz do repositório. As portas locais `55432` (PostgreSQL) e `3400` (API) devem estar disponíveis. Os dados e credenciais padrão são exclusivamente para desenvolvimento local.
+
+**Atenção:** os scripts de carga regeneram e sobrescrevem os CSVs em `sql/dados/` e executam `TRUNCATE ... CASCADE` nas tabelas do banco, apagando os dados anteriores. Não os execute em uma base que precise preservar.
+
+### Inicialização (Linux / macOS / WSL)
 
 ```bash
-# 1. Gerar os dados sintéticos (caso deseje regenerar a massa de dados)
-node scripts/gerar-dados.js
+# Copie apenas se ainda não existir um .env que deseja preservar.
+cp .env.example .env
+npm ci
 
-# 2. Subir o banco de dados e carregar os dados
-PGR_DB_PORT=55432 ./scripts/carga.sh
+# Gera os CSVs com seed fixa, sobe o banco, aplica schema e índices e carrega os dados.
+SEED=20261130 PGR_DB_PORT=55432 ./scripts/carga.sh
 
-# 3. Compilar e iniciar a aplicação de referência .NET 8 (porta padrão: 3300)
-dotnet build legado/Legado.csproj
-PORT=3300 dotnet run --project legado
+npm run build
+npm start
 ```
 
-### Inicialização e Carga (Windows PowerShell)
+Mantenha a API em execução e use outro terminal para as verificações abaixo. Para desenvolvimento com reinício automático, use `npm run dev` no lugar de `npm start`.
+
+### Inicialização (Windows PowerShell)
 
 ```powershell
-# 1. Gerar os dados sintéticos
-node .\scripts\gerar-dados.js
-
-# 2. Configurar a porta e executar a carga
+Copy-Item .env.example .env # apenas se ainda não houver .env a preservar
+npm ci
+$env:SEED = "20261130"
 $env:PGR_DB_PORT = "55432"
 .\scripts\carga.ps1
-
-# 3. Compilar e iniciar a aplicação de referência .NET 8
-$env:PORT = "3300"
-dotnet build .\legado\Legado.csproj
-dotnet run --project .\legado
+npm run build
+npm start
 ```
 
-### Nova API TypeScript
+A carga usa a seed `20261130` por padrão; defina `SEED` antes da execução para outra massa. Mesmo com seed fixa, use a mesma versão do código e do ambiente para comparações. O volume Docker persiste após `docker compose stop`; uma nova carga substitui os dados.
 
-A nova API roda na porta `3400`, para poder coexistir com a API legada na porta `3300`. Os valores do `.env.example` correspondem ao PostgreSQL definido no `docker-compose.yml`; para o healthcheck, basta que o serviço esteja ativo.
+As configurações da API são lidas de `.env` ou de variáveis de ambiente; estas últimas têm precedência. Os valores de `.env.example` correspondem ao Compose. Se mudar a porta do banco, ajuste `PGR_DB_PORT` no `.env` **e** na variável de ambiente usada para iniciar a carga/Compose. Em produção, configure credenciais próprias: a senha padrão é rejeitada pela API em `NODE_ENV=production`.
+
+### Verificação da API
+
+Em outro terminal, após a carga e com a API em execução:
 
 ```bash
-cp .env.example .env
-npm install
-npm run build
-npm test
-npm run dev
+curl -fsS http://localhost:3400/health
+curl -fsS 'http://localhost:3400/api/reunioes?plantaId=1&nivel=N1'
+curl -fsS 'http://localhost:3400/api/dashboard/1?dias=10'
+curl -fsS 'http://localhost:3400/api/piaps?status=ABERTO&top3=true'
+curl -fsS 'http://localhost:3400/api/escalonamentos?nivelOrigem=N1'
+curl -fsS http://localhost:3400/api/reunioes/1/resumo
+curl -i 'http://localhost:3400/api/reunioes?plantaId=x'
 ```
 
-No Windows PowerShell, use `Copy-Item .env.example .env` no lugar de `cp`. Para executar a versao compilada, rode `npm start` depois do build. Verifique a conexao com o banco em `http://localhost:3400/health`.
+No PowerShell, substitua `curl` por `curl.exe`. O healthcheck deve responder HTTP 200 com `status` e `database` iguais a `ok`; ele verifica a conexão, não a presença da massa. As cinco consultas devem responder HTTP 200 com JSON; as respostas incluem `consultas_sql: 1`. A última chamada deve responder HTTP 400 com `erro: "plantaId inválido"`. Se o banco estiver indisponível, `/health` responde 503. Se a porta estiver ocupada, ajuste `PORT` no `.env` e nos exemplos.
+
+### Testes automatizados
+
+Após `npm ci`, execute `npm run typecheck` e `npm test`. Sem `TEST_DATABASE_URL`, os testes que dependem de PostgreSQL são marcados como `SKIP`; os demais cobrem regras, rotas, configuração e erros usando dependências simuladas.
+
+Para executar também os testes de integração, com o Compose ativo, crie uma base local **descartável** uma única vez e forneça sua URL ao runner:
+
+```bash
+docker compose exec -T pgr-postgres createdb -U pgr_dev pgr_testes
+TEST_DATABASE_URL='postgresql://pgr_dev:pgr_dev_password@localhost:55432/pgr_testes' npm test
+```
+
+No PowerShell:
+
+```powershell
+docker compose exec -T pgr-postgres createdb -U pgr_dev pgr_testes
+$env:TEST_DATABASE_URL = 'postgresql://pgr_dev:pgr_dev_password@localhost:55432/pgr_testes'
+npm test
+Remove-Item Env:TEST_DATABASE_URL
+```
+
+Se `pgr_testes` já existir, reutilize-a apenas se for descartável e omita o `createdb`; não apague uma base existente. Ajuste host, porta e credenciais da URL conforme a configuração. Os testes de repositório usam tabelas temporárias, os de pool executam consultas e verificam timeout; a base precisa permitir conexão e criação de tabelas temporárias. O resumo do runner deve indicar zero falhas e nenhum `SKIP` por ausência de `TEST_DATABASE_URL`.
+
+### Referência legada (opcional)
+
+A API TypeScript usa a porta `3400` e pode coexistir com a referência .NET na porta `3300`:
+
+```bash
+dotnet build legado/Legado.csproj
+dotnet run --project legado
+```
+
+Consulte [legado/README.md](legado/README.md) para detalhes. Para encerrar, use `Ctrl+C` nas APIs e `docker compose stop` para parar o banco sem remover o volume.
 
 As rotas `GET /api/piaps` e `GET /api/escalonamentos` preservam os contratos da referência e executam uma consulta SQL por requisição. PIAPs aceitam `status` e `top3` (true/1/sim ou false/0/nao); escalonamentos aceitam `nivelOrigem` e `nivelDestino` (N1 a N5). Os resultados são ordenados por ID e limitados a 12 e 15 itens, respectivamente. Comentários de PIAP são limitados aos cinco mais recentes; vínculos anteriores são resolvidos pelo ID, mesmo quando não aparecem na página filtrada.
 
 O dashboard `GET /api/dashboard/:plantaId` retorna snapshots recentes e medições com realizado, acumulado, override, meta e semáforo. O parâmetro `dias` limita a quantidade de snapshots entre 1 e 30; valores inválidos usam 10. As medições são limitadas a oito por snapshot. Metas específicas do período têm prioridade sobre a meta padrão; o override numérico substitui o realizado apenas no cálculo do valor efetivo e do semáforo. Para OEE, valores maiores são melhores; para os demais, menores são melhores. As regras do dashboard são funções isoladas do banco. A consulta é parametrizada e executada em uma chamada SQL; medições e metas empatadas são escolhidas pelo menor ID para tornar determinística uma seleção sem ordenação explícita no legado.
-
-Para executar também os testes de integração PostgreSQL, informe uma base de testes descartável em `TEST_DATABASE_URL` ao executar `npm test`. Os testes usam tabelas temporárias em transações e não alteram as tabelas permanentes. A comparação exploratória de desempenho está em `docs/baseline.md`.
 
 ### Desempenho e limites operacionais
 
