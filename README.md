@@ -74,7 +74,9 @@ No Windows PowerShell, use `Copy-Item .env.example .env` no lugar de `cp`. Para 
 
 As rotas `GET /api/piaps` e `GET /api/escalonamentos` preservam os contratos da referência e executam uma consulta SQL por requisição. PIAPs aceitam `status` e `top3` (true/1/sim ou false/0/nao); escalonamentos aceitam `nivelOrigem` e `nivelDestino` (N1 a N5). Os resultados são ordenados por ID e limitados a 12 e 15 itens, respectivamente. Comentários de PIAP são limitados aos cinco mais recentes; vínculos anteriores são resolvidos pelo ID, mesmo quando não aparecem na página filtrada.
 
-Para executar também o teste de integração PostgreSQL, informe uma base de testes descartável em `TEST_DATABASE_URL` ao executar `npm test`. O teste usa tabelas temporárias em uma transação e não altera as tabelas permanentes.
+O dashboard `GET /api/dashboard/:plantaId` retorna snapshots recentes e medições com realizado, acumulado, override, meta e semáforo. O parâmetro `dias` limita a quantidade de snapshots entre 1 e 30; valores inválidos usam 10. As medições são limitadas a oito por snapshot. Metas específicas do período têm prioridade sobre a meta padrão; o override numérico substitui o realizado apenas no cálculo do valor efetivo e do semáforo. Para OEE, valores maiores são melhores; para os demais, menores são melhores. As regras do dashboard são funções isoladas do banco. A consulta é parametrizada e executada em uma chamada SQL; medições e metas empatadas são escolhidas pelo menor ID para tornar determinística uma seleção sem ordenação explícita no legado.
+
+Para executar também os testes de integração PostgreSQL, informe uma base de testes descartável em `TEST_DATABASE_URL` ao executar `npm test`. Os testes usam tabelas temporárias em transações e não alteram as tabelas permanentes. A comparação exploratória de desempenho está em `docs/baseline.md`.
 
 ---
 
