@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 'use strict';
 
-const fs = require('node:fs');
-const path = require('node:path');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const seed = Number(process.env.SEED || process.argv[2] || 20261130);
 let state = seed >>> 0;
@@ -26,7 +27,7 @@ const esc = (v) => {
   return /[",\n\r]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
 };
 
-const out = path.resolve(__dirname, '../sql/dados');
+const out = fileURLToPath(new URL('../sql/dados', import.meta.url));
 fs.mkdirSync(out, { recursive: true });
 
 function writeCsv(name, header, rows) {

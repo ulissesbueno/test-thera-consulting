@@ -45,7 +45,7 @@ Assert-ExitCode 'Inicialização do PostgreSQL'
 
 $ready = $false
 for ($i = 0; $i -lt 40; $i++) {
-  docker compose -f $Compose exec -T pgr-postgres pg_isready -U pgr_dev -d pgr_teste *> $null
+  docker compose -f $Compose exec -T pgr-postgres pg_isready -h 127.0.0.1 -U pgr_dev -d pgr_teste *> $null
   if ($LASTEXITCODE -eq 0) { $ready = $true; break }
   Start-Sleep -Seconds 2
 }
